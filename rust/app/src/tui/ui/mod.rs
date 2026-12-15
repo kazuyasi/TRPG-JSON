@@ -310,7 +310,8 @@ mod tests {
             let rows = detail_rows;
             assert!(contains(&rows, "Lv.6 [蛮族]"));
             assert!(contains(&rows, "知名度/弱点値 9/14"));
-            assert!(contains(&rows, "地上 15(飛行) / 水中 -"));
+            assert!(contains(&rows, "移動速度 飛行 15"));
+            assert!(!rows.iter().any(|r| r.contains("水中")));
             assert!(contains(&rows, "弱点 テスト属性ダメージ+3"));
             assert!(contains(&rows, "【部位 (2)】"));
             assert!(contains(&rows, "頭部"));

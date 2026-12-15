@@ -47,14 +47,7 @@ pub fn monster_summary(m: &Monster) -> Vec<Vec<(&'static str, String)>> {
             ("生命抵抗力", num(m.life_resistance)),
             ("精神抵抗力", num(m.mental_resistance)),
         ],
-        vec![(
-            "移動速度",
-            format!(
-                "地上 {}  /  水中 {}",
-                movement(m.moveon, &m.moveon_description),
-                movement(m.movein, &m.movein_description)
-            ),
-        )],
+        vec![("移動速度", movement_line(m))],
     ];
     if !m.weakness.trim().is_empty() {
         rows.push(vec![("弱点", m.weakness.trim().to_string())]);
@@ -116,14 +109,24 @@ pub fn default_part_index(m: &Monster) -> usize {
     trpg_json_core::export::ccfolia::default_part_index(m)
 }
 
-/// 移動速度（-1 は移動不可で `-`、補足があれば括弧で併記）
-pub fn movement(value: i32, description: &str) -> String {
-    if value == -1 {
-        NONE.to_string()
-    } else if description.trim().is_empty() {
-        value.to_string()
+/// 移動速度の行。説明（`moveon_des` / `movein_des`）を種類のラベルにする
+/// （地上の移動は説明が空か -1 なら「地上」、地上以外の移動は説明が空なら「その他」で、-1 なら出さない）
+fn movement_line(m: &Monster) -> String {
+    let ground = if m.moveon == -1 {
+        format!("地上 {}", NONE)
     } else {
-        format!("{}({})", value, description.trim())
+        format!("{} {}", label_or(&m.moveon_description, "地上"), m.moveon)
+    };
+    if m.movein == -1 {
+        return ground;
+    }
+    format!("{}  /  {} {}", ground, label_or(&m.movein_description, "その他"), m.movein)
+}
+
+fn label_or<'a>(description: &'a str, default: &'a str) -> &'a str {
+    match description.trim() {
+        "" => default,
+        des => des,
     }
 }
 
@@ -319,11 +322,23 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn test_movement() {
-        assert_eq!(movement(-1, ""), "-");
-        assert_eq!(movement(-1, "飛行"), "-");
-        assert_eq!(movement(20, ""), "20");
-        assert_eq!(movement(20, "飛行"), "20(飛行)");
+    fn test_movement_line_uses_movein_description() {
+        let mut m = monster("テストモンスター", 3, "動物", vec![]);
+        // movein が -1 なら地上だけ
+        assert_eq!(movement_line(&m), "地上 15");
+        // movein_des が空なら「その他」
+        m.movein = 22;
+        assert_eq!(movement_line(&m), "地上 15  /  その他 22");
+        // movein_des を種類のラベルにする
+        m.movein_description = " 飛行 ".into();
+        assert_eq!(movement_line(&m), "地上 15  /  飛行 22");
+        // moveon_des も種類のラベルにする
+        m.moveon_description = "四足".into();
+        assert_eq!(movement_line(&m), "四足 15  /  飛行 22");
+        // moveon が -1 なら説明があっても「地上 -」
+        m.movein_description = "土中".into();
+        m.moveon = -1;
+        assert_eq!(movement_line(&m), "地上 -  /  土中 22");
     }
 
     #[test]
@@ -332,7 +347,7 @@ pub(crate) mod tests {
         let rows = monster_summary(&m);
         assert_eq!(rows.len(), 3);
         assert_eq!(rows[0][0].1, "9/14");
-        assert_eq!(rows[2][0].1, "地上 15  /  水中 -");
+        assert_eq!(rows[2][0].1, "地上 15");
 
         m.weakness = "テスト属性ダメージ+3".into();
         let rows = monster_summary(&m);
