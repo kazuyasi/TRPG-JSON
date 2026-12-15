@@ -47,14 +47,7 @@ pub fn monster_summary(m: &Monster) -> Vec<Vec<(&'static str, String)>> {
             ("生命抵抗力", num(m.life_resistance)),
             ("精神抵抗力", num(m.mental_resistance)),
         ],
-        vec![(
-            "移動速度",
-            format!(
-                "地上 {}  /  水中 {}",
-                movement(m.moveon, &m.moveon_description),
-                movement(m.movein, &m.movein_description)
-            ),
-        )],
+        vec![("移動速度", movement_line(m))],
     ];
     if !m.weakness.trim().is_empty() {
         rows.push(vec![("弱点", m.weakness.trim().to_string())]);
@@ -125,6 +118,20 @@ pub fn movement(value: i32, description: &str) -> String {
     } else {
         format!("{}({})", value, description.trim())
     }
+}
+
+/// 移動速度の行。地上以外の移動は `movein_des` を種類のラベルにする
+/// （空なら「その他」、`movein` が -1 なら後半を出さない）
+fn movement_line(m: &Monster) -> String {
+    let ground = format!("地上 {}", movement(m.moveon, &m.moveon_description));
+    if m.movein == -1 {
+        return ground;
+    }
+    let kind = match m.movein_description.trim() {
+        "" => "その他",
+        des => des,
+    };
+    format!("{}  /  {} {}", ground, kind, m.movein)
 }
 
 /// スペルの習得レベル（`Lv` の3種類）
@@ -327,12 +334,28 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn test_movement_line_uses_movein_description() {
+        let mut m = monster("テストモンスター", 3, "動物", vec![]);
+        // movein が -1 なら地上だけ
+        assert_eq!(movement_line(&m), "地上 15");
+        // movein_des が空なら「その他」
+        m.movein = 22;
+        assert_eq!(movement_line(&m), "地上 15  /  その他 22");
+        // movein_des を種類のラベルにする
+        m.movein_description = " 飛行 ".into();
+        assert_eq!(movement_line(&m), "地上 15  /  飛行 22");
+        m.movein_description = "土中".into();
+        m.moveon = -1;
+        assert_eq!(movement_line(&m), "地上 -  /  土中 22");
+    }
+
+    #[test]
     fn test_summary_omits_empty_weakness() {
         let mut m = monster("テストモンスター", 3, "動物", vec![]);
         let rows = monster_summary(&m);
         assert_eq!(rows.len(), 3);
         assert_eq!(rows[0][0].1, "9/14");
-        assert_eq!(rows[2][0].1, "地上 15  /  水中 -");
+        assert_eq!(rows[2][0].1, "地上 15");
 
         m.weakness = "テスト属性ダメージ+3".into();
         let rows = monster_summary(&m);

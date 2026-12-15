@@ -642,8 +642,11 @@
    - `rust/core/src/export/udonarium/data_transformer.rs`: 抵抗力の「コア部位のみ」のコメントと、中身が同じ `if` の分岐
    - `rust/core/src/export/palette.rs`: `format_target` のコメントのエリア形式（実際は `対象.エリア.*`）
    - `rust/core/src/lib.rs`: 存在しない `schema/spell_array.json` への参照
-- [ ] T063 TUI の詳細ペインの `movein` の表示を直す（T056b で発見）
+- [x] T063 TUI の詳細ペインの `movein` の表示を直す（T056b で発見）— 2026-12-15
    - 現状: `rust/app/src/tui/format.rs` は常に「水中」と表示するが、`movein` はモンスターによって飛行・水中・土中などになる（2026-11-09 Operator）。`TUI_DESIGN.md` の記述も合わせて直す
+   - 案B を採用（2026-12-15 Operator）: `movein_des` を種類のラベルにする（`地上 15  /  飛行 22`）。`movein_des` が空なら「その他」、`movein` が -1 なら後半を出さない
+   - `format.rs` に `movement_line()` を追加、テストを更新・追加。`TUI_DESIGN.md` の例と表を修正。v0.20.2
+   - Operator の確認項目（疑似端末）: 詳細ペインの移動速度の行が、`movein_des` あり・空・`movein` -1 の各モンスターで上の形になり、狭い幅でも崩れないこと
 
 ## 🚮 中止・置き換え
 - [ ] T007 データ分析機能の実装（不要と判断）— 2025-09-14
