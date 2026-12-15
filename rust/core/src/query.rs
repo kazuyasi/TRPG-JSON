@@ -84,12 +84,12 @@ pub fn spell_find_by_school<'a>(spells: &'a [Spell], school: &str) -> Vec<&'a Sp
         .collect()
 }
 
-/// スペルをレベルで検索（完全一致）
-/// Lv.kind: "value" または "value+" のスペルを検索
+/// スペルをレベルで検索
+/// Lv.kind: "value" または "value+" のスペルだけを対象にする（ランク制は一致しない）
 pub fn spell_find_by_level<'a>(spells: &'a [Spell], level: i32) -> Vec<&'a Spell> {
     spells
         .iter()
-        .filter(|s| extract_spell_level(s) == level)
+        .filter(|s| spell_level_matches(s, level))
         .collect()
 }
 
@@ -130,20 +130,34 @@ pub fn spell_find_by_god<'a>(spells: &'a [Spell], god: &str) -> Vec<&'a Spell> {
         .collect()
 }
 
+/// スペルの習得レベルの条件（`Lv.kind` が "value" / "value+" のもの）
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SpellLevelReq {
+    /// `Lv.kind: "value"`: 固定のレベル
+    Exact(i32),
+    /// `Lv.kind: "value+"`: 最低レベル
+    AtMost(i32),
+}
+
 /// Spell オブジェクトから Lv を抽出
-/// Lv.kind: "value" または "value+" の場合のみ値を返す
-fn extract_spell_level(spell: &Spell) -> i32 {
-    if let Some(lv_obj) = spell.extra.get("Lv") {
-        if let Some(obj) = lv_obj.as_object() {
-            if let Some(value) = obj.get("value") {
-                return value.as_i64().unwrap_or(0) as i32;
-            }
-            if let Some(value) = obj.get("value+") {
-                return value.as_i64().unwrap_or(0) as i32;
-            }
-        }
+/// Lv.kind: "value" または "value+" の場合のみ返す（ランク制・Lv なし・値が整数でないものは None）
+fn extract_spell_level(spell: &Spell) -> Option<SpellLevelReq> {
+    let obj = spell.extra.get("Lv")?.as_object()?;
+    if let Some(value) = obj.get("value") {
+        return Some(SpellLevelReq::Exact(value.as_i64()? as i32));
     }
-    0
+    if let Some(value) = obj.get("value+") {
+        return Some(SpellLevelReq::AtMost(value.as_i64()? as i32));
+    }
+    None
+}
+
+/// スペルが指定のレベルに一致するか（`-l` / `lv:` の判定）
+fn spell_level_matches(spell: &Spell, level: i32) -> bool {
+    match extract_spell_level(spell) {
+        Some(SpellLevelReq::Exact(v)) | Some(SpellLevelReq::AtMost(v)) => v == level,
+        None => false,
+    }
 }
 
 /// Spell オブジェクトから rank を抽出
@@ -208,7 +222,7 @@ pub fn spell_find_multi<'a>(
             }
             // レベルフィルタ（level優先）
             if let Some(l) = level {
-                if extract_spell_level(s) != l {
+                if !spell_level_matches(s, l) {
                     return false;
                 }
             } else if let Some(r) = rank {
@@ -797,11 +811,21 @@ mod tests {
     }
 
     #[test]
-    fn test_extract_spell_level_returns_zero_for_rank_spells() {
+    fn test_extract_spell_level_returns_none_for_rank_spells() {
         let spells = sample_spells();
-        // Rank-based spells should return 0 for level extraction
+        // ランク制のスペルはレベルを持たない
         let rank_spell = &spells[5]; // RankMagic_Rank2 (rank-based)
-        assert_eq!(extract_spell_level(rank_spell), 0);
+        assert_eq!(extract_spell_level(rank_spell), None);
+        assert_eq!(extract_spell_level(&spells[0]), Some(SpellLevelReq::Exact(9)));
+    }
+
+    #[test]
+    fn test_level_zero_does_not_match_rank_spells() {
+        let spells = sample_spells();
+        // -l 0 / lv:0 でランク制のスペルが一致しない（T058）
+        assert!(spell_find_by_level(&spells, 0).is_empty());
+        let results = spell_find_multi(&spells, None, None, Some(0), None, None, None);
+        assert!(results.is_empty());
     }
 
     // ========== schoolVariant filtering tests ==========

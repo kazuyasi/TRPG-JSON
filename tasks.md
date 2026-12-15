@@ -625,10 +625,11 @@
    - [ ] T057a `credentials.json` の権限を制限する（`rust/core/src/export/auth.rs` の `save_credentials` は `fs::write` のみ）
    - [ ] T057b アクセストークンの期限切れ時に自動で更新する（今はエクスポートが1回失敗し、再実行で認証し直す）
    - [ ] T057c 実際のパスと異なる記述を直す: `auth.rs` のコメントとエラーメッセージの `~/.config`（macOS は `~/Library/Application Support`）、`part_namer.rs` のコメントのファイル名の例
-- [ ] T058 `-l 0` / `lv:0` でランク制のスペルがヒットする不具合を直す（T056a で発見）
+- [x] T058 `-l 0` / `lv:0` でランク制のスペルがヒットする不具合を直す（T056a で発見）— 2026-12-15
    - 原因: `rust/core/src/query.rs` の `extract_spell_level` は、`value` / `value+` がないスペルに `0` を返す。`spell_find_multi` はこの値を指定のレベルと比べるので、`gm spell palette -l 0` や TUI の `lv:0` でランク制のスペルが一致する
    - 期待する動作: `-l` は `Lv.kind` が `value` / `value+` のスペルだけを対象にする（`README.md`、`DESIGN_GUIDE.md` の記述どおり）
    - 備考: レベル 0 のスペルの実在は未確認（2026-11-09 Operator）。`extract_spell_level` が `0` を返すことを確かめるテスト（`test_extract_spell_level_returns_zero_for_rank_spells`）があるので、直し方に合わせて見直す
+   - 対応: `extract_spell_level` を `Option<SpellLevelReq>`（`Exact` = `value` / `AtMost` = `value+`）を返す形にし、ランク制・Lv なし・整数でない値は `None` にした。`spell_find_by_level` と `spell_find_multi` は `spell_level_matches` で判定する（2026-12-15 Operator 承認）。テストを `test_extract_spell_level_returns_none_for_rank_spells` に見直し、`test_level_zero_does_not_match_rank_spells` を追加。v0.20.3
 - [ ] T059 `Lv.kind` が `value+` のスペルを `-l` で「指定のレベル以下」なら一致させる（T056b で発見、Operator 判断）
    - 現状: `rust/core/src/query.rs` の `spell_find_multi` は完全一致で、`value+` が 5 のスペルは `-l 7` でヒットしない。`DESIGN_GUIDE.md` の「`Lv.kind` の種類と検索の動作」が正しい仕様
    - TUI の `lv:` も同じ関数を使うので、動作が変わる。`README.md` の `-l`（完全一致）の説明も合わせて直す
