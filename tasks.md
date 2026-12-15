@@ -630,9 +630,11 @@
    - 期待する動作: `-l` は `Lv.kind` が `value` / `value+` のスペルだけを対象にする（`README.md`、`DESIGN_GUIDE.md` の記述どおり）
    - 備考: レベル 0 のスペルの実在は未確認（2026-11-09 Operator）。`extract_spell_level` が `0` を返すことを確かめるテスト（`test_extract_spell_level_returns_zero_for_rank_spells`）があるので、直し方に合わせて見直す
    - 対応: `extract_spell_level` を `Option<SpellLevelReq>`（`Exact` = `value` / `AtMost` = `value+`）を返す形にし、ランク制・Lv なし・整数でない値は `None` にした。`spell_find_by_level` と `spell_find_multi` は `spell_level_matches` で判定する（2026-12-15 Operator 承認）。テストを `test_extract_spell_level_returns_none_for_rank_spells` に見直し、`test_level_zero_does_not_match_rank_spells` を追加。v0.20.3
-- [ ] T059 `Lv.kind` が `value+` のスペルを `-l` で「指定のレベル以下」なら一致させる（T056b で発見、Operator 判断）
+- [x] T059 `Lv.kind` が `value+` のスペルを `-l` で「指定のレベル以下」なら一致させる（T056b で発見、Operator 判断）— 2026-12-15
    - 現状: `rust/core/src/query.rs` の `spell_find_multi` は完全一致で、`value+` が 5 のスペルは `-l 7` でヒットしない。`DESIGN_GUIDE.md` の「`Lv.kind` の種類と検索の動作」が正しい仕様
    - TUI の `lv:` も同じ関数を使うので、動作が変わる。`README.md` の `-l`（完全一致）の説明も合わせて直す
+   - 対応: `spell_level_matches` で `AtMost`（`value+`）を `v <= level` で判定。`value` は完全一致のまま。境界のテスト（`test_value_plus_matches_level_or_above`、4/5/6）を追加。`README.md` の `-l` と `lv:` の説明を修正（`TUI_DESIGN.md` は `-l` を参照するだけなので変更なし）。v0.20.4
+   - Operator の確認項目（実データ）: `value+` のスペル（値を v とする）が `gm spell find -l <n>` / TUI の `lv:<n>` で n ≥ v のときに出て、n < v のときに出ないこと、ランク制のスペルが `-l 0` / `lv:0` で出ないこと
 - [ ] T060 Google Sheets の空き行がないときにエラーにする（T056b で発見）
    - 現状: `rust/core/src/export/sheets_api.rs` の `find_empty_row` は空きがなくても 1001 行目を返し、`SheetsApiError::NoEmptyRows` にならない。直したら `DESIGN_GUIDE.md` の「エラー処理」も更新する
 - [x] T061 `部位数` の扱いを決める（T056b で発見）— 2026-12-15

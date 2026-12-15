@@ -153,9 +153,11 @@ fn extract_spell_level(spell: &Spell) -> Option<SpellLevelReq> {
 }
 
 /// スペルが指定のレベルに一致するか（`-l` / `lv:` の判定）
+/// "value" は完全一致、"value+" は値が指定のレベル以下なら一致する
 fn spell_level_matches(spell: &Spell, level: i32) -> bool {
     match extract_spell_level(spell) {
-        Some(SpellLevelReq::Exact(v)) | Some(SpellLevelReq::AtMost(v)) => v == level,
+        Some(SpellLevelReq::Exact(v)) => v == level,
+        Some(SpellLevelReq::AtMost(v)) => v <= level,
         None => false,
     }
 }
@@ -817,6 +819,29 @@ mod tests {
         let rank_spell = &spells[5]; // RankMagic_Rank2 (rank-based)
         assert_eq!(extract_spell_level(rank_spell), None);
         assert_eq!(extract_spell_level(&spells[0]), Some(SpellLevelReq::Exact(9)));
+    }
+
+    #[test]
+    fn test_value_plus_matches_level_or_above() {
+        // value+ は指定のレベル以下なら一致、value は完全一致（T059）
+        let json_data = r#"[
+            { "name": "Magic_Plus5", "school": "MagicCat_1", "Lv": { "kind": "value+", "value+": 5 } },
+            { "name": "Magic_Exact5", "school": "MagicCat_1", "Lv": { "kind": "value", "value": 5 } },
+            { "name": "Magic_Rank1", "school": "MagicCat_1", "Lv": { "kind": "rank", "rank": 1 } }
+        ]"#;
+        let spells: Vec<Spell> = serde_json::from_str(json_data).unwrap();
+        let names = |level: i32| -> Vec<String> {
+            spell_find_multi(&spells, None, None, Some(level), None, None, None)
+                .iter()
+                .map(|s| s.name.clone())
+                .collect()
+        };
+        assert!(names(4).is_empty());
+        assert_eq!(names(5), vec!["Magic_Plus5", "Magic_Exact5"]);
+        assert_eq!(names(6), vec!["Magic_Plus5"]);
+        let by_level: Vec<&str> = spell_find_by_level(&spells, 6).iter().map(|s| s.name.as_str()).collect();
+        assert_eq!(by_level, vec!["Magic_Plus5"]);
+        assert_eq!(extract_spell_level(&spells[0]), Some(SpellLevelReq::AtMost(5)));
     }
 
     #[test]
