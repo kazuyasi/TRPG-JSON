@@ -634,9 +634,10 @@
    - TUI の `lv:` も同じ関数を使うので、動作が変わる。`README.md` の `-l`（完全一致）の説明も合わせて直す
 - [ ] T060 Google Sheets の空き行がないときにエラーにする（T056b で発見）
    - 現状: `rust/core/src/export/sheets_api.rs` の `find_empty_row` は空きがなくても 1001 行目を返し、`SheetsApiError::NoEmptyRows` にならない。直したら `DESIGN_GUIDE.md` の「エラー処理」も更新する
-- [ ] T061 `部位数` の扱いを決める（T056b で発見）
+- [x] T061 `部位数` の扱いを決める（T056b で発見）— 2026-12-15
    - 背景: 同じ部位の持ち方は、要素を分けるデータと1要素に `部位数` を書くデータの両方がある（2026-11-09 Operator）。Google Sheets と Udonarium の出力は要素の数だけで、`部位数` を見ていない
-   - 決めたら `DESIGN_GUIDE.md` の Google Sheets の例（`"部位数": 2` の1要素から部位 B を2組出力）も合わせる
+   - 決定: データは同じ部位を1要素にまとめて `部位数` を書く。出力は要素ごとに1組だけで、`部位数` ぶん増やさない（2026-12-15 Operator）。コードの動作は変えない
+   - `DESIGN_GUIDE.md` の Google Sheets の例を合わせた（部位 B（`部位数` 2）の期待出力を3〜6行目の4行に）
 - [ ] T062 コードの古いコメントなどを整理する（T056b で発見、動作は変えない）
    - `rust/core/src/export/udonarium/data_transformer.rs`: 抵抗力の「コア部位のみ」のコメントと、中身が同じ `if` の分岐
    - `rust/core/src/export/palette.rs`: `format_target` のコメントのエリア形式（実際は `対象.エリア.*`）
