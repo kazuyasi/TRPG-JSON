@@ -2,9 +2,9 @@
 
 ## 🧭 メタ情報
 - プロジェクト: TRPG-JSON
-- 最終更新: 2026-11-09 JST（T056 ドキュメントとソースコードの整合確認を完了、T057〜T063 を追加、v0.20.1）
+- 最終更新: 2026-12-15 JST（T063、T058、T059 を完了、v0.20.5）
 - 担当: kazuyasi（仕様・承認・git 操作）/ Claude（提案・実装・テスト）
-- 状況: Phase 2.5 完了（T013-T027）。Phase 3 完了（T028-T037）。Phase 3.5 完了（T038-1/2/final）。Phase 3.6 完了（T038.6、T040、T040.5）。Phase 3.7 完了（T046、T047）。エラーメッセージの改善と統計コマンドにより UX の改善が完了。Phase 4 は進行中（T043、T048〜T054 は完了。T041、T042、T044、T045 は未完了）。ワークスペースのバージョン継承を設定済み。テストスイート: 全 432 件（core 258 + app 174）。
+- 状況: Phase 2.5 完了（T013-T027）。Phase 3 完了（T028-T037）。Phase 3.5 完了（T038-1/2/final）。Phase 3.6 完了（T038.6、T040、T040.5）。Phase 3.7 完了（T046、T047）。エラーメッセージの改善と統計コマンドにより UX の改善が完了。Phase 4 は進行中（T043、T048〜T054 は完了。T041、T042、T044、T045 は未完了）。ワークスペースのバージョン継承を設定済み。テストスイート: 全 434 件（core 260 + app 174）。
 
 ---
 
@@ -12,8 +12,8 @@
 - 現在の最優先タスクはなし。次の候補は「進行中」の節を参照
 
 ## 🚧 進行中
-- 進行中のタスクはなし（T056 は `claude/T056` でマージ待ち）
-- 次の候補（Phase 4 内）: T056 で見つかった T057〜T063。T042 は範囲の確認、T041 / T045 はデータ形式の決定が先
+- 進行中のタスクはなし（T058・T059 は `claude/T058` でマージ待ち）
+- 次の候補（Phase 4 内）: T056 で見つかったもののうち未完了の T057、T060、T062。T042 は範囲の確認、T041 / T045 はデータ形式の決定が先
 
 ---
 
@@ -625,13 +625,18 @@
    - [ ] T057a `credentials.json` の権限を制限する（`rust/core/src/export/auth.rs` の `save_credentials` は `fs::write` のみ）
    - [ ] T057b アクセストークンの期限切れ時に自動で更新する（今はエクスポートが1回失敗し、再実行で認証し直す）
    - [ ] T057c 実際のパスと異なる記述を直す: `auth.rs` のコメントとエラーメッセージの `~/.config`（macOS は `~/Library/Application Support`）、`part_namer.rs` のコメントのファイル名の例
-- [ ] T058 `-l 0` / `lv:0` でランク制のスペルがヒットする不具合を直す（T056a で発見）
+- [x] T058 `-l 0` / `lv:0` でランク制のスペルがヒットする不具合を直す（T056a で発見）— 2026-12-15
    - 原因: `rust/core/src/query.rs` の `extract_spell_level` は、`value` / `value+` がないスペルに `0` を返す。`spell_find_multi` はこの値を指定のレベルと比べるので、`gm spell palette -l 0` や TUI の `lv:0` でランク制のスペルが一致する
    - 期待する動作: `-l` は `Lv.kind` が `value` / `value+` のスペルだけを対象にする（`README.md`、`DESIGN_GUIDE.md` の記述どおり）
    - 備考: レベル 0 のスペルの実在は未確認（2026-11-09 Operator）。`extract_spell_level` が `0` を返すことを確かめるテスト（`test_extract_spell_level_returns_zero_for_rank_spells`）があるので、直し方に合わせて見直す
-- [ ] T059 `Lv.kind` が `value+` のスペルを `-l` で「指定のレベル以下」なら一致させる（T056b で発見、Operator 判断）
+   - 対応: `extract_spell_level` を `Option<SpellLevelReq>`（`Exact` = `value` / `AtMost` = `value+`）を返す形にし、ランク制・Lv なし・整数でない値は `None` にした。`spell_find_by_level` と `spell_find_multi` は `spell_level_matches` で判定する（2026-12-15 Operator 承認）。テストを `test_extract_spell_level_returns_none_for_rank_spells` に見直し、`test_level_zero_does_not_match_rank_spells` を追加。v0.20.3
+- [x] T059 `Lv.kind` が `value+` のスペルを `-l` で「指定のレベル以下」なら一致させる（T056b で発見、Operator 判断）— 2026-12-15
    - 現状: `rust/core/src/query.rs` の `spell_find_multi` は完全一致で、`value+` が 5 のスペルは `-l 7` でヒットしない。`DESIGN_GUIDE.md` の「`Lv.kind` の種類と検索の動作」が正しい仕様
    - TUI の `lv:` も同じ関数を使うので、動作が変わる。`README.md` の `-l`（完全一致）の説明も合わせて直す
+   - 対応: `spell_level_matches` で `AtMost`（`value+`）を `v <= level` で判定。`value` は完全一致のまま。境界のテスト（`test_value_plus_matches_level_or_above`、4/5/6）を追加。`README.md` の `-l` と `lv:` の説明を修正（`TUI_DESIGN.md` は `-l` を参照するだけなので変更なし）。v0.20.4
+   - TUI のヘルプ（`rust/app/src/tui/help.rs` の検索構文）に `value+` の一致条件の行を追加（2026-12-15 Operator）。v0.20.5
+   - Operator の確認項目（実データ）: `value+` のスペル（値を v とする）が `gm spell find -l <n>` / TUI の `lv:<n>` で n ≥ v のときに出て、n < v のときに出ないこと、ランク制のスペルが `-l 0` / `lv:0` で出ないこと
+   - 確認結果（2026-12-15 Operator）: `value+` 以外は確認済み。`value+` は実データにないため未確認
 - [ ] T060 Google Sheets の空き行がないときにエラーにする（T056b で発見）
    - 現状: `rust/core/src/export/sheets_api.rs` の `find_empty_row` は空きがなくても 1001 行目を返し、`SheetsApiError::NoEmptyRows` にならない。直したら `DESIGN_GUIDE.md` の「エラー処理」も更新する
 - [x] T061 `部位数` の扱いを決める（T056b で発見）— 2026-12-15
@@ -648,6 +653,7 @@
    - 追加の指示（2026-12-15 Operator）: `moveon_des` も種類のラベルにする（`四足 15`）。空なら「地上」、`moveon` が -1 なら `地上 -`
    - `format.rs` に `movement_line()` を追加、テストを更新・追加。`TUI_DESIGN.md` の例と表を修正。v0.20.2
    - Operator の確認項目（疑似端末）: 詳細ペインの移動速度の行が、`movein_des` あり・空・`movein` -1 の各モンスターで上の形になり、狭い幅でも崩れないこと
+   - 確認結果（2026-12-15 Operator）: 確認済み
 
 ## 🚮 中止・置き換え
 - [ ] T007 データ分析機能の実装（不要と判断）— 2025-09-14
