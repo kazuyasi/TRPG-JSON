@@ -25,6 +25,11 @@ pub enum SheetsApiError {
     TransformationError(String),
 }
 
+/// 空き行を探す A 列の最初の行
+const SEARCH_FIRST_ROW: usize = 3;
+/// 空き行を探す A 列の最後の行（これを超える行には書き込まない）
+const SEARCH_LAST_ROW: usize = 1000;
+
 /// Google Sheets API クライアント
 #[allow(dead_code)]
 pub struct GoogleSheetsClient {
@@ -92,7 +97,7 @@ impl GoogleSheetsClient {
         
         // Column A の値を取得（Row 3 から検索）
         // A3:A1000 の範囲で値を取得
-        let range = format!("{}!A3:A1000", sheet_name);
+        let range = format!("{}!A{}:A{}", sheet_name, SEARCH_FIRST_ROW, SEARCH_LAST_ROW);
         let url = format!(
             "https://sheets.googleapis.com/v4/spreadsheets/{}/values/{}",
             spreadsheet_id, urlencoding::encode(&range)
@@ -128,25 +133,21 @@ impl GoogleSheetsClient {
             .map(|v| v.len())
             .unwrap_or(0);
 
-        // 最初の空き奇数行を返す（Row 3 は rows[0]、Row 5 は rows[2], ...）
-        // values の中から最初の空のセルを探す
-        if values == 0 {
-            // Column A に値が無い = Row 3 が空いている
-            return Ok(3);
-        }
+        Self::first_empty_odd_row(values)
+    }
 
-        // 値がある場合は、その後の奇数行を探す
-        // Row 3, 5, 7, 9... の中から、Column A が空の行を探す
-        for i in (0..1000).step_by(2) {
-            let row = 3 + i;
-            // API レスポンスで確認するロジック
-            // ここでは簡略化のため、values 数 + 1 の奇数行を返す
-            if i >= values {
-                return Ok(row);
-            }
+    /// 最後に値がある行より後の最初の奇数行を返す
+    ///
+    /// `values` は A 列の検索範囲（3 行目から）で返ってきた行の数。
+    /// 候補の行が検索範囲の最後（SEARCH_LAST_ROW）を超えるときは `NoEmptyRows` を返す。
+    fn first_empty_odd_row(values: usize) -> Result<usize, SheetsApiError> {
+        // Row 3 は values[0]、Row 5 は values[2], ... なので、values 以上の最小の偶数を足す
+        let offset = values + values % 2;
+        let row = SEARCH_FIRST_ROW + offset;
+        if row > SEARCH_LAST_ROW {
+            return Err(SheetsApiError::NoEmptyRows);
         }
-
-        Err(SheetsApiError::NoEmptyRows)
+        Ok(row)
     }
 
     /// スプレッドシートに行データを書き込む
@@ -334,6 +335,31 @@ mod tests {
         let error = SheetsApiError::NoEmptyRows;
         let message = error.to_string();
         assert!(message.contains("no empty rows"));
+    }
+
+    #[test]
+    fn test_first_empty_odd_row_with_space() {
+        // 値なし → 3 行目
+        assert_eq!(GoogleSheetsClient::first_empty_odd_row(0).unwrap(), 3);
+        // 3 行目まで → 5 行目、4 行目まで → 5 行目
+        assert_eq!(GoogleSheetsClient::first_empty_odd_row(1).unwrap(), 5);
+        assert_eq!(GoogleSheetsClient::first_empty_odd_row(2).unwrap(), 5);
+        // 998 行目まで → 999 行目（範囲内の最後の奇数行）
+        assert_eq!(GoogleSheetsClient::first_empty_odd_row(996).unwrap(), 999);
+    }
+
+    #[test]
+    fn test_first_empty_odd_row_no_space() {
+        // 999 行目または 1000 行目まで値がある → 次は 1001 行目で範囲外
+        for values in [997, 998] {
+            let result = GoogleSheetsClient::first_empty_odd_row(values);
+            assert!(
+                matches!(result, Err(SheetsApiError::NoEmptyRows)),
+                "values = {} で NoEmptyRows にならない: {:?}",
+                values,
+                result
+            );
+        }
     }
 
     #[test]
