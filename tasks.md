@@ -624,7 +624,8 @@
    - 背景: `README.md` は現在の動作に合わせて直したが、次の点はコード側を改善する余地がある
    - [ ] T057a `credentials.json` の権限を制限する（`rust/core/src/export/auth.rs` の `save_credentials` は `fs::write` のみ）
    - [ ] T057b アクセストークンの期限切れ時に自動で更新する（今はエクスポートが1回失敗し、再実行で認証し直す）
-   - [ ] T057c 実際のパスと異なる記述を直す: `auth.rs` のコメントとエラーメッセージの `~/.config`（macOS は `~/Library/Application Support`）、`part_namer.rs` のコメントのファイル名の例
+   - [x] T057c 実際のパスと異なる記述を直す: `auth.rs` のコメントとエラーメッセージの `~/.config`（macOS は `~/Library/Application Support`）、`part_namer.rs` のコメントのファイル名の例 — 2026-12-19
+      - 対応: `get_credentials_path` / `get_config_path` のコメントを `$XDG_CONFIG_HOME` と OS ごとの設定ディレクトリの説明にした。OAuth 設定の読み込みに失敗したときのエラーメッセージは、実際に読むパス（`config_path`）を表示する形にした。`part_namer.rs` の例を `"トレント_根_0"` にした（コードとテストの形式 `{名前}_{部位名}_{連番}` に合わせた）。エラーメッセージを比べるテストはなし。v0.20.7
 - [x] T058 `-l 0` / `lv:0` でランク制のスペルがヒットする不具合を直す（T056a で発見）— 2026-12-15
    - 原因: `rust/core/src/query.rs` の `extract_spell_level` は、`value` / `value+` がないスペルに `0` を返す。`spell_find_multi` はこの値を指定のレベルと比べるので、`gm spell palette -l 0` や TUI の `lv:0` でランク制のスペルが一致する
    - 期待する動作: `-l` は `Lv.kind` が `value` / `value+` のスペルだけを対象にする（`README.md`、`DESIGN_GUIDE.md` の記述どおり）

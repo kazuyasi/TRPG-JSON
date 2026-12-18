@@ -4,7 +4,7 @@ use std::collections::HashMap;
 /// Part命名結果（各Partに対して生成されるファイル名）
 #[derive(Debug, Clone)]
 pub struct PartName {
-    /// ファイル名（拡張子なし）例: "ゴブリン"、"トレント_幹"、"トレント_根0"
+    /// ファイル名（拡張子なし）例: "ゴブリン"、"トレント_幹"、"トレント_根_0"
     pub filename: String,
     /// 表示名（XMLの名前フィールド）例: "ゴブリン"、"ゴブリン\n(幹)"
     pub display_name: String,
