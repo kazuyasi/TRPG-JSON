@@ -163,7 +163,8 @@ impl GoogleSheetsAuth {
         Ok(GoogleSheetsAuth { credentials_path, config_path })
     }
 
-    /// 認証情報ファイルのパスを取得（~/.config/trpg-json/credentials.json）
+    /// 認証情報ファイルのパスを取得（`$XDG_CONFIG_HOME/trpg-json/credentials.json`。
+    /// 未設定なら OS の設定ディレクトリの下: macOS は ~/Library/Application Support、Linux は ~/.config）
     fn get_credentials_path() -> Result<PathBuf, AuthError> {
         let config_dir = if let Ok(config_home) = std::env::var("XDG_CONFIG_HOME") {
             PathBuf::from(config_home)
@@ -177,7 +178,8 @@ impl GoogleSheetsAuth {
         Ok(trpg_config_dir.join("credentials.json"))
     }
 
-    /// OAuth 設定ファイルのパスを取得（~/.config/trpg-json/oauth_config.json）
+    /// OAuth 設定ファイルのパスを取得（`$XDG_CONFIG_HOME/trpg-json/oauth_config.json`。
+    /// 未設定なら OS の設定ディレクトリの下: macOS は ~/Library/Application Support、Linux は ~/.config）
     fn get_config_path() -> Result<PathBuf, AuthError> {
         let config_dir = if let Ok(config_home) = std::env::var("XDG_CONFIG_HOME") {
             PathBuf::from(config_home)
@@ -236,9 +238,10 @@ impl GoogleSheetsAuth {
          // OAuth 設定を読み込む
          let config = OAuthConfig::from_env()
              .or_else(|_| OAuthConfig::from_file(&self.config_path))
-             .map_err(|_| AuthError::AuthenticationFailed(
-                 "Failed to load OAuth config. Please set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET environment variables, or create ~/.config/trpg-json/oauth_config.json".to_string()
-             ))?;
+             .map_err(|_| AuthError::AuthenticationFailed(format!(
+                 "Failed to load OAuth config. Please set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET environment variables, or create {}",
+                 self.config_path.display()
+             )))?;
 
          // 認可コードを取得
          let auth_code = self.get_authorization_code(&config)

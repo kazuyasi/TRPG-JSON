@@ -12,8 +12,8 @@
 - 現在の最優先タスクはなし。次の候補は「進行中」の節を参照
 
 ## 🚧 進行中
-- 進行中のタスクはなし（T058・T059 は `claude/T058` でマージ待ち）
-- 次の候補（Phase 4 内）: T056 で見つかったもののうち未完了の T057、T060、T062。T042 は範囲の確認、T041 / T045 はデータ形式の決定が先
+- 進行中のタスクはなし
+- 次の候補（Phase 4 内）: T056 で見つかったもののうち未完了の T057、T060。T042 は範囲の確認、T041 / T045 はデータ形式の決定が先
 
 ---
 
@@ -624,7 +624,8 @@
    - 背景: `README.md` は現在の動作に合わせて直したが、次の点はコード側を改善する余地がある
    - [ ] T057a `credentials.json` の権限を制限する（`rust/core/src/export/auth.rs` の `save_credentials` は `fs::write` のみ）
    - [ ] T057b アクセストークンの期限切れ時に自動で更新する（今はエクスポートが1回失敗し、再実行で認証し直す）
-   - [ ] T057c 実際のパスと異なる記述を直す: `auth.rs` のコメントとエラーメッセージの `~/.config`（macOS は `~/Library/Application Support`）、`part_namer.rs` のコメントのファイル名の例
+   - [x] T057c 実際のパスと異なる記述を直す: `auth.rs` のコメントとエラーメッセージの `~/.config`（macOS は `~/Library/Application Support`）、`part_namer.rs` のコメントのファイル名の例 — 2026-12-19
+      - 対応: `get_credentials_path` / `get_config_path` のコメントを `$XDG_CONFIG_HOME` と OS ごとの設定ディレクトリの説明にした。OAuth 設定の読み込みに失敗したときのエラーメッセージは、実際に読むパス（`config_path`）を表示する形にした。`part_namer.rs` の例を `"トレント_根_0"` にした（コードとテストの形式 `{名前}_{部位名}_{連番}` に合わせた）。エラーメッセージを比べるテストはなし。v0.20.7
 - [x] T058 `-l 0` / `lv:0` でランク制のスペルがヒットする不具合を直す（T056a で発見）— 2026-12-15
    - 原因: `rust/core/src/query.rs` の `extract_spell_level` は、`value` / `value+` がないスペルに `0` を返す。`spell_find_multi` はこの値を指定のレベルと比べるので、`gm spell palette -l 0` や TUI の `lv:0` でランク制のスペルが一致する
    - 期待する動作: `-l` は `Lv.kind` が `value` / `value+` のスペルだけを対象にする（`README.md`、`DESIGN_GUIDE.md` の記述どおり）
@@ -643,10 +644,11 @@
    - 背景: 同じ部位の持ち方は、要素を分けるデータと1要素に `部位数` を書くデータの両方がある（2026-11-09 Operator）。Google Sheets と Udonarium の出力は要素の数だけで、`部位数` を見ていない
    - 決定: データは同じ部位を1要素にまとめて `部位数` を書く。出力は要素ごとに1組だけで、`部位数` ぶん増やさない（2026-12-15 Operator）。コードの動作は変えない
    - `DESIGN_GUIDE.md` の Google Sheets の例を合わせた（部位 B（`部位数` 2）の期待出力を3〜6行目の4行に）
-- [ ] T062 コードの古いコメントなどを整理する（T056b で発見、動作は変えない）
+- [x] T062 コードの古いコメントなどを整理する（T056b で発見、動作は変えない）— 2026-12-19
    - `rust/core/src/export/udonarium/data_transformer.rs`: 抵抗力の「コア部位のみ」のコメントと、中身が同じ `if` の分岐
    - `rust/core/src/export/palette.rs`: `format_target` のコメントのエリア形式（実際は `対象.エリア.*`）
    - `rust/core/src/lib.rs`: 存在しない `schema/spell_array.json` への参照
+   - 対応: 抵抗力のコメントを「全部位で共通」にし、`if` の分岐をやめて値を直接入れた。`format_target` のコメントの例を `{"kind": "エリア", "エリア": {...}}` の形にした。`lib.rs` の参照の行は削除。v0.20.6
 - [x] T063 TUI の詳細ペインの `movein` の表示を直す（T056b で発見）— 2026-12-15
    - 現状: `rust/app/src/tui/format.rs` は常に「水中」と表示するが、`movein` はモンスターによって飛行・水中・土中などになる（2026-11-09 Operator）。`TUI_DESIGN.md` の記述も合わせて直す
    - 案B を採用（2026-12-15 Operator）: `movein_des` を種類のラベルにする（`地上 15  /  飛行 22`）。`movein_des` が空なら「その他」、`movein` が -1 なら後半を出さない
