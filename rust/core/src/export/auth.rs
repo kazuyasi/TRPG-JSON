@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 use std::fs;
+use std::io::Write;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 use thiserror::Error;
@@ -219,7 +220,25 @@ impl GoogleSheetsAuth {
         fs::create_dir_all(config_dir)?;
 
         let json = serde_json::to_string_pretty(&credentials)?;
-        fs::write(&self.credentials_path, json)?;
+
+        let mut options = fs::OpenOptions::new();
+        options.write(true).create(true).truncate(true);
+        // Unix では新規作成の時点で所有者だけが読み書きできる権限（600）にする
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        let mut file = options.open(&self.credentials_path)?;
+
+        // 既存のファイルは mode が効かないので、中身を書く前に 600 にする
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            file.set_permissions(fs::Permissions::from_mode(0o600))?;
+        }
+
+        file.write_all(json.as_bytes())?;
 
         Ok(())
     }
@@ -621,5 +640,57 @@ mod tests {
                 Some("trpg-json"),
                 "Parent directory should be 'trpg-json'");
         }
+    }
+
+    #[cfg(unix)]
+    fn test_auth_in(dir: &std::path::Path) -> GoogleSheetsAuth {
+        GoogleSheetsAuth {
+            credentials_path: dir.join("trpg-json").join("credentials.json"),
+            config_path: dir.join("trpg-json").join("oauth_config.json"),
+        }
+    }
+
+    #[cfg(unix)]
+    fn test_credentials() -> OAuthCredentials {
+        OAuthCredentials {
+            access_token: "test_token".to_string(),
+            token_type: "Bearer".to_string(),
+            // load_credentials で期限切れと扱われないよう1時間後にする
+            expires_at: SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs() as i64 + 3600,
+            refresh_token: None,
+        }
+    }
+
+    /// 新規に書き出した credentials.json は 600 になる
+    #[cfg(unix)]
+    #[test]
+    fn test_save_credentials_new_file_is_owner_only() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let auth = test_auth_in(dir.path());
+
+        auth.save_credentials(&test_credentials()).unwrap();
+
+        let mode = fs::metadata(&auth.credentials_path).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
+        assert_eq!(auth.load_credentials().unwrap().access_token, "test_token");
+    }
+
+    /// 既存の 644 の credentials.json は、上書きのときに 600 になる
+    #[cfg(unix)]
+    #[test]
+    fn test_save_credentials_existing_file_becomes_owner_only() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let auth = test_auth_in(dir.path());
+        fs::create_dir_all(auth.credentials_path.parent().unwrap()).unwrap();
+        fs::write(&auth.credentials_path, "old").unwrap();
+        fs::set_permissions(&auth.credentials_path, fs::Permissions::from_mode(0o644)).unwrap();
+
+        auth.save_credentials(&test_credentials()).unwrap();
+
+        let mode = fs::metadata(&auth.credentials_path).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
+        assert_eq!(auth.load_credentials().unwrap().access_token, "test_token");
     }
 }

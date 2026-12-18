@@ -622,7 +622,8 @@
    - [x] T056c `DESIGN_GUIDE.md` の構成図、参考資料、トラブルシューティング。割り当てのない節（ロードマップの Phase 1〜2.5、コード構成、セキュリティ、テスト戦略、移行ガイド、状況と次の手順）も含める — 2026-11-09
 - [ ] T057 Google 認証まわりの改善（T056a で発見）
    - 背景: `README.md` は現在の動作に合わせて直したが、次の点はコード側を改善する余地がある
-   - [ ] T057a `credentials.json` の権限を制限する（`rust/core/src/export/auth.rs` の `save_credentials` は `fs::write` のみ）
+   - [x] T057a `credentials.json` の権限を制限する（`rust/core/src/export/auth.rs` の `save_credentials` は `fs::write` のみ）— 2026-12-19
+      - 対応: `fs::write` を `OpenOptions` に置き換えた。Unix では `mode(0o600)` で作成し、既存のファイルは中身を書く前にファイルハンドルで `set_permissions(0o600)` する（どちらも `#[cfg(unix)]`）。新しい中身が 600 より広い権限のファイルに書かれる時間はない。Windows は従来どおり。新規作成と既存 644 の上書きの Unix 限定テストを追加。`x86_64-pc-windows-gnu` 向けのビルドも確認。v0.20.8
    - [ ] T057b アクセストークンの期限切れ時に自動で更新する（今はエクスポートが1回失敗し、再実行で認証し直す）
    - [x] T057c 実際のパスと異なる記述を直す: `auth.rs` のコメントとエラーメッセージの `~/.config`（macOS は `~/Library/Application Support`）、`part_namer.rs` のコメントのファイル名の例 — 2026-12-19
       - 対応: `get_credentials_path` / `get_config_path` のコメントを `$XDG_CONFIG_HOME` と OS ごとの設定ディレクトリの説明にした。OAuth 設定の読み込みに失敗したときのエラーメッセージは、実際に読むパス（`config_path`）を表示する形にした。`part_namer.rs` の例を `"トレント_根_0"` にした（コードとテストの形式 `{名前}_{部位名}_{連番}` に合わせた）。エラーメッセージを比べるテストはなし。v0.20.7
