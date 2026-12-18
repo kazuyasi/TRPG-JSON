@@ -97,7 +97,6 @@ pub struct Monster {
 }
 
 /// スペル（魔法）データ
-/// スキーマ: schema/spell_array.json
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Spell {
     /// スペル名

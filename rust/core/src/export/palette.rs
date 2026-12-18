@@ -68,7 +68,7 @@ pub fn format_mp(spell: &Spell) -> Result<String, String> {
 /// 
 /// Spell.extra["対象"] から対象情報を抽出
 /// 個別: {"kind": "個別", "個別": "1体全"} → "1体全"
-/// エリア: {"kind": "エリア", "value": "2エリア", "半径(m)": "10", "末尾": "空間"} → "2エリア(半径10m空間)"
+/// エリア: {"kind": "エリア", "エリア": {"value": "2エリア", "半径(m)": "10", "末尾": "空間"}} → "2エリア(半径10m空間)"
 pub fn format_target(spell: &Spell) -> Result<String, String> {
     let target_obj = spell.extra.get("対象")
         .ok_or_else(|| ERR_MISSING_TARGET.to_string())?;

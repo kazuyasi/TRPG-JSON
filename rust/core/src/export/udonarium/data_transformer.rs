@@ -36,9 +36,9 @@ pub struct TransformedPart {
     pub dodge: i32,
     /// 打撃点（既に基本値、調整不要）
     pub damage: i32,
-    /// 生命抵抗力（元値、コア部位のみ、XML生成時に-7調整）
+    /// 生命抵抗力（元値、全部位で共通、XML生成時に-7調整）
     pub life_resistance: i32,
-    /// 精神抵抗力（元値、コア部位のみ、XML生成時に-7調整）
+    /// 精神抵抗力（元値、全部位で共通、XML生成時に-7調整）
     pub mental_resistance: i32,
     /// 部位特殊能力
     pub special_abilities: String,
@@ -70,16 +70,8 @@ impl DataTransformer {
                 hit_rate: part.hit_rate.unwrap_or(0),
                 dodge: part.dodge.unwrap_or(0),
                 damage: part.damage.unwrap_or(0),
-                life_resistance: if is_core {
-                    monster.life_resistance
-                } else {
-                    monster.life_resistance
-                },
-                mental_resistance: if is_core {
-                    monster.mental_resistance
-                } else {
-                    monster.mental_resistance
-                },
+                life_resistance: monster.life_resistance,
+                mental_resistance: monster.mental_resistance,
                 special_abilities: part.special_abilities.clone(),
                 is_core,
                 weakness: if is_core {
