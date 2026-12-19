@@ -291,5 +291,39 @@
     "抵抗": "任意",
     "属性": "純エネルギー",
     "効果": "EffectDescription_12345"
+  },
+  {
+    "reference": [
+      {
+        "book": "BookRef_X",
+        "value": 120
+      }
+    ],
+    "school": "MagicCat_1",
+    "Lv": {
+      "kind": "value",
+      "value": 7
+    },
+    "name": "Magic_70001",
+    "MP": {
+      "kind": "value",
+      "value": 12
+    },
+    "対象": {
+      "kind": "個別",
+      "個別": "1体"
+    },
+    "時間": {
+      "value": "一瞬"
+    },
+    "射程": "術者",
+    "射程(m)": 20,
+    "形状": "射撃",
+    "抵抗": "半減",
+    "効果": "EffectDescription_70001",
+    "拡張": [
+      { "素材": { "name": "Material_A", "個数": 2 }, "効果": "ExtensionEffect_A" },
+      { "素材": { "name": "Material_B", "個数": 1 }, "効果": "ExtensionEffect_B" }
+    ]
   }
 ]

@@ -836,4 +836,26 @@ mod tests {
              _ => panic!("FileReadエラーが期待される"),
          }
      }
+
+     /// サンプルの拡張つきスペルを読み込んで書き出しても、拡張がそのまま残る（T064）
+     #[test]
+     fn test_spell_extension_survives_save_and_load() {
+         let spells = load_spells_json_array("../../data/sample/spells_sample.json")
+             .expect("spells_sample.json を読み込めるべき");
+         let original = spells
+             .iter()
+             .find(|s| s.name == "Magic_70001")
+             .expect("サンプルに拡張つきのスペルがあるべき");
+         let extension = original.extra.get("拡張").expect("拡張が読み込まれるべき").clone();
+         assert_eq!(extension.as_array().map(|a| a.len()), Some(2));
+
+         let file = NamedTempFile::new().expect("Failed to create temp file");
+         save_spells_json_array_file(file.path(), &spells).expect("書き出せるべき");
+         let reloaded = load_spells_json_array(file.path()).expect("読み直せるべき");
+         let spell = reloaded
+             .iter()
+             .find(|s| s.name == "Magic_70001")
+             .expect("書き出したあとも拡張つきのスペルがあるべき");
+         assert_eq!(spell.extra.get("拡張"), Some(&extension));
+     }
  }
