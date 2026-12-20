@@ -2,9 +2,10 @@
 
 ## 🧭 メタ情報
 - プロジェクト: TRPG-JSON
-- 最終更新: 2026-12-20 JST（T064 に拡張のサンプルとテストを追加、T065 を取り消し）
+- 最終更新: 2026-12-20 JST（Phase 3.7 以前の完了済みタスクを整理）
 - 担当: kazuyasi（仕様・承認・git 操作）/ Claude（提案・実装・テスト）
 - 状況: Phase 2.5 完了（T013-T027）。Phase 3 完了（T028-T037）。Phase 3.5 完了（T038-1/2/final）。Phase 3.6 完了（T038.6、T040、T040.5）。Phase 3.7 完了（T046、T047）。エラーメッセージの改善と統計コマンドにより UX の改善が完了。Phase 4 は進行中（T043、T048〜T054 は完了。T041、T042、T044、T045、T064 は未完了。T065 は取り消し）。ワークスペースのバージョン継承を設定済み。テストスイート: 全 441 件（core 267 + app 174）。
+- 整理: 2026-12-20。Phase 3.7 以前の完了履歴は git の 0f33324 以前を参照
 
 ---
 
@@ -21,116 +22,6 @@
 ---
 
 ## 📋 Future Phases (Post Phase 3)
-
-### Phase 3.7: UX Improvements
-- [x] T046 Error message improvements: Display applied filter conditions — 2025-12-28
-      - Status: COMPLETE ✅
-      - Owner: Claude
-      - Priority: Medium (improves user experience during data addition work)
-      - Task: Enhance error messages to show which filters were applied
-      
-      **Previous behavior:**
-      ```
-      エラー: マッチするスペルが見つかりません
-      ```
-      
-      **Improved behavior:**
-      ```
-      エラー: 以下の条件でマッチするスペルが見つかりません
-        - name: "ファイア"
-        - level: 3
-        - schoolVariant: "特殊"
-        - god: "神名"
-      ```
-      
-      **Implementation scope:**
-      1. ✅ Add `format_spell_filter_conditions()` helper function
-      2. ✅ Add `format_monster_filter_conditions()` helper function
-      3. ✅ Update `handle_spell_find_command()` error handling
-      4. ✅ Update `handle_spell_list_command()` error handling
-      5. ✅ Update `handle_spell_palette_command()` error handling
-      6. ✅ Update `handle_monster_find_command()` error handling
-      7. ✅ Update `handle_monster_list_command()` error handling
-      8. ✅ Update `handle_select_command()` error handling
-      9. ✅ Add 8 unit tests for error message formatting (4 spell + 4 monster)
-      10. ✅ All 283 tests passing (243 core + 40 app)
-      11. ✅ Release build successful
-      
-      **Completed:** 2025-12-28
-      
-      **Benefits:**
-      - ✅ Easier debugging when queries return no results
-      - ✅ Better UX when working with complex filter combinations
-      - ✅ Particularly helpful during spell data addition work (currently 30% complete)
-
-- [x] T047 Statistics command: Dataset overview and distribution analysis — 2025-12-28
-      - Status: COMPLETE ✅
-      - Owner: Claude
-      - Priority: Medium (useful for understanding dataset composition)
-      - Task: Implement `stats` command for monsters and spells
-      
-      **Implemented features:**
-      ```bash
-      # Monster statistics
-      gm monster stats
-      # Output example (actual data: 688 monsters):
-      # モンスター統計:
-      #   総数: 688
-      #   レベル分布:
-      #     Lv 1-4:  164 (23.8%)
-      #     Lv 5-8:  224 (32.6%)
-      #     Lv 9-12: 141 (20.5%)
-      #     Lv 13-16: 70 (10.2%)
-      #     Lv 17+:   83 (12.1%)
-      #   カテゴリ分布 (Top 5):
-      #     蛮族: 172 (25.0%)
-      #     動物:  95 (13.8%)
-      #   数値フィールド範囲:
-      #     命中力: 5～111
-      #     回避力: 7～42
-      #     打撃点: -2～38
-      #     防護点: 0～34
-      #     生命抵抗力: 0～46
-      #     精神抵抗力: 0～47
-      
-      # Spell statistics
-      gm spell stats
-      # Output example (actual data: 226 spells):
-      # スペル統計:
-      #   総数: 226
-      #   レベル分布:
-      #     Lv 1-5:  101 (44.7%)
-      #     Lv 6-10:  64 (28.3%)
-      #     Lv 11-15: 51 (22.6%)
-      #     Lv 16+:    0 (0.0%)
-      #   系統分布 (Top 5):
-      #     戊系:  60 (26.5%)
-      #     丁系:  54 (23.9%)
-      #     己系:  46 (20.4%)
-      #   種別:
-      #     レベル型: 216 (95.6%)
-      #     ランク型:  10 (4.4%)
-      ```
-      
-      **Implementation scope:**
-      1. ✅ Add `stats.rs` module in core for statistics calculation
-      2. ✅ Implement `MonsterStats` and `SpellStats` structs
-      3. ✅ Add `gm monster stats` CLI command
-      4. ✅ Add `gm spell stats` CLI command
-      5. ✅ Add distribution calculation functions (level, category, school)
-      6. ✅ Add numeric field range calculation (monster hit_rate, dodge, damage, armor, resistances)
-      7. ✅ Add formatted output functions
-      8. ✅ Add 8 unit tests for statistics calculation
-      9. ✅ All 291 tests passing (251 core + 40 app)
-      10. ✅ Release build successful
-      
-      **Completed:** 2025-12-28
-      
-      **Benefits:**
-      - ✅ Quick overview of dataset composition
-      - ✅ Identify gaps in data coverage (e.g., no Lv 16+ spells)
-      - ✅ Useful for balancing data across levels/categories
-      - ✅ Helps plan future data addition work
 
 ### Phase 4: 高度な機能
 - [ ] T041 Phase 4: スキルシステムの実装（流派特技）
@@ -400,7 +291,7 @@
 
 ## 🚮 中止・置き換え
 - [ ] T007 データ分析機能の実装（不要と判断）— 2025-09-14
-- [ ] T035.5 スペルの select コマンド（T038 に置き換え）— 複数のフィルタで出力する palette コマンドに統合
+- [ ] T035.5 スペルの select コマンド（T038 に置き換え。T038 の履歴は git を参照（最後に残っていたコミット: 0f33324））— 複数のフィルタで出力する palette コマンドに統合
 - [ ] T065 ビブリオマンサー（取り消し）— 2026-12-20
    - 理由: 既存のランク制の魔法と構造が同じで、データを入れるだけで扱えるため（2026-12-20 Operator）
    - 元の説明: レベルはランク制（`Lv.kind` が `rank`、現時点で最大ランク5）。今の `Lv` 構造で扱える見込み（2026-12-19 Operator、2026-12-20 訂正）
@@ -418,7 +309,7 @@
 
 ### ✅ 解決済み: I/O テスト - スペルの複数ファイル読み込み（T036.5）
 - **場所**: `rust/core/src/io.rs` - `test_load_multiple_spells_json_arrays*`（2件のテスト）
-- **状況**: ✅ 修正済み（2025-12-19）
+- **状況**: ✅ 修正済み（2025-12-19）。T036.5 の履歴は git を参照（最後に残っていたコミット: 0f33324）
 - **解決の詳細**:
   - 原因: テストの JSON が古いフィールド名（School、フラットな Lv/MP、Target）を使っていた
   - 修正: 実際の Spell 構造体のスキーマに合わせ、テストデータを正しいネストに更新
@@ -442,11 +333,11 @@
 - **問題**: パレットの出力には "射程" フィールドが含まれるが、実装はフィールド名の完全一致を前提にしている
 - **明確化**: "射程" と "射程(m)" のどちらでもよく、フィールド名の完全一致は求めない
 - **影響**: サンプルデータの検証とパレットの生成は、どちらの形式も受け付ける必要がある
-- **状況**: ✅ DESIGN_GUIDE.md を更新済み（774行目）。T038 で柔軟な射程フィールドの検出を実装済み
+- **状況**: ✅ DESIGN_GUIDE.md を更新済み（774行目）。T038 で柔軟な射程フィールドの検出を実装済み（T038 の履歴は git を参照（最後に残っていたコミット: 0f33324））
 - **実装**: "射程" と "射程(m)" の両方のフィールド名を確認する format_range() ヘルパー
 
 ### スペルのパレットの検索の動作
 - **変更前**: `gm spell palette <name>` はスペル名の完全一致が必要だった
 - **要望**: 部分一致 / あいまい一致に変更する（`gm spell find` と同様）
 - **影響**: ユーザー体験が向上し、find/list コマンドの動作とそろう
-- **状況**: ✅ T038 で実装済み（`gm spell palette -n` の部分一致）
+- **状況**: ✅ T038 で実装済み（`gm spell palette -n` の部分一致）（T038 の履歴は git を参照（最後に残っていたコミット: 0f33324））
