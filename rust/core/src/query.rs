@@ -1087,4 +1087,22 @@ mod tests {
         let spell_without_god = &spells[0]; // Magic_47438 has no god
         assert_eq!(extract_god(spell_without_god), None);
     }
+
+    /// 拡張の素材名や効果の文字で検索しても、拡張つきのスペルは一致しない（T064）
+    #[test]
+    fn test_extension_text_is_not_searched() {
+        let content = std::fs::read_to_string("../../data/sample/spells_sample.json")
+            .expect("spells_sample.json を読み込めるべき");
+        let spells: Vec<Spell> = serde_json::from_str(&content).expect("パースできるべき");
+        assert!(spells.iter().any(|s| s.name == "Magic_70001" && s.extra.contains_key("拡張")));
+
+        // 名前では一致する（検索そのものは働いている）
+        let by_name = spell_find_multi(&spells, Some("Magic_70001"), None, None, None, None, None);
+        assert_eq!(by_name.len(), 1);
+
+        for text in ["Material_A", "Material_B", "ExtensionEffect_A", "ExtensionEffect_B"] {
+            let found = spell_find_multi(&spells, Some(text), None, None, None, None, None);
+            assert!(found.is_empty(), "「{}」で {} 件一致した", text, found.len());
+        }
+    }
 }

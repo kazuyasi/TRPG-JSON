@@ -956,4 +956,23 @@ mod tests {
         assert!(result.contains("射程:50"));  // 「射程(m)」の値が使われること
         assert!(result.contains("甲系魔法"));
     }
+
+    /// 拡張はチャットパレットに出さない（T064）
+    #[test]
+    fn test_palette_excludes_extension() {
+        let content = std::fs::read_to_string("../../data/sample/spells_sample.json")
+            .expect("spells_sample.json を読み込めるべき");
+        let spells: Vec<Spell> = serde_json::from_str(&content).expect("パースできるべき");
+        let spell = spells
+            .iter()
+            .find(|s| s.name == "Magic_70001")
+            .expect("サンプルに拡張つきのスペルがあるべき");
+        assert!(spell.extra.contains_key("拡張"));
+
+        let result = generate_spell_palette(spell).expect("パレットを作れるべき");
+        assert!(result.contains("Magic_70001"));
+        for text in ["拡張", "Material_A", "Material_B", "ExtensionEffect_A", "ExtensionEffect_B"] {
+            assert!(!result.contains(text), "パレットに「{}」が含まれている: {}", text, result);
+        }
+    }
 }
