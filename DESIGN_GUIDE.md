@@ -820,7 +820,7 @@ gm monster select -l 6 --export udonarium --output /path/to/monsters.zip
 }
 ```
 
-**検索と出力**: 拡張は構成が複雑なため、検索の対象にもチャットパレット（`gm spell palette`）の出力にも含めない。データとして持つだけとする（`Spell` の `extra` に入り、読み書きしても失われない）
+**検索と出力**: 拡張は構成が複雑なため、検索の対象にもチャットパレット（`gm spell palette`）の出力にも含めない。`Spell` の `extra` に入り、読み書きしても失われない。TUI（`gm tui`）のスペルの詳細ペインには、「効果」の下に1要素を1行で `素材名A×2: 増える効果の説明` の形で表示する（欠けた項目は `-`。`TUI_DESIGN.md` §4.4）
 
 ## スペルのチャットパレット形式
 

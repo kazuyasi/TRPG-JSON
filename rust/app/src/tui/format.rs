@@ -239,16 +239,41 @@ pub fn spell_range(s: &Spell) -> String {
     }
 }
 
-/// 詳細ペイン下部のテキスト節（効果）。空なら含めない
+/// 詳細ペイン下部のテキスト節（効果、拡張）。空の節は含めない
 pub fn spell_sections(s: &Spell) -> Vec<(String, String)> {
-    extra_text(s, "効果")
-        .map(|effect| vec![("効果".to_string(), effect)])
-        .unwrap_or_default()
+    let mut sections = Vec::new();
+    if let Some(effect) = extra_text(s, "効果") {
+        sections.push(("効果".to_string(), effect));
+    }
+    if let Some(extensions) = s.extra.get("拡張").and_then(Value::as_array)
+        && !extensions.is_empty()
+    {
+        let lines: Vec<String> = extensions.iter().map(extension_line).collect();
+        sections.push(("拡張".to_string(), lines.join("\n")));
+    }
+    sections
 }
 
-/// 文字列または数値のフィールドを表示用の文字列にする（空・その他の型は `None`）
+/// 拡張の1要素を「素材A×2: 増える効果」の形にする（欠けた項目は `-`）
+fn extension_line(extension: &Value) -> String {
+    let text = |v: Option<&Value>| v.and_then(value_text).unwrap_or_else(|| NONE.to_string());
+    let material = extension.get("素材");
+    format!(
+        "{}×{}: {}",
+        text(material.and_then(|m| m.get("name"))),
+        text(material.and_then(|m| m.get("個数"))),
+        text(extension.get("効果")),
+    )
+}
+
+/// `extra` のフィールドを表示用の文字列にする
 fn extra_text(s: &Spell, key: &str) -> Option<String> {
-    match s.extra.get(key)? {
+    value_text(s.extra.get(key)?)
+}
+
+/// 文字列または数値を表示用の文字列にする（空・その他の型は `None`）
+fn value_text(value: &Value) -> Option<String> {
+    match value {
         Value::String(v) if !v.trim().is_empty() => Some(v.trim().to_string()),
         Value::Number(n) => Some(n.to_string()),
         _ => None,
@@ -499,5 +524,66 @@ pub(crate) mod tests {
         assert_eq!(spell_sections(&s), vec![("効果".to_string(), "テスト効果".to_string())]);
         let s = spell("テスト", "", serde_json::json!({"効果": "  "}));
         assert!(spell_sections(&s).is_empty());
+    }
+
+    /// 拡張は「効果」の下に、1要素を1行で出す（T064）
+    #[test]
+    fn test_spell_sections_with_extensions() {
+        let s = spell(
+            "テスト",
+            "",
+            serde_json::json!({
+                "効果": "テスト効果",
+                "拡張": [
+                    {"素材": {"name": "素材A", "個数": 2}, "効果": "増える効果A"},
+                    {"素材": {"name": "素材B", "個数": 1}, "効果": "増える効果B"},
+                ],
+            }),
+        );
+        assert_eq!(
+            spell_sections(&s),
+            vec![
+                ("効果".to_string(), "テスト効果".to_string()),
+                ("拡張".to_string(), "素材A×2: 増える効果A\n素材B×1: 増える効果B".to_string()),
+            ]
+        );
+    }
+
+    /// 拡張の欠けた項目は `-` にする（T064）
+    #[test]
+    fn test_spell_extension_missing_fields() {
+        let s = spell(
+            "テスト",
+            "",
+            serde_json::json!({
+                "拡張": [
+                    {"素材": {"個数": 2}, "効果": "増える効果"},
+                    {"素材": {"name": "素材A"}, "効果": "増える効果"},
+                    {"素材": {"name": "素材A", "個数": 2}},
+                    {"効果": "増える効果"},
+                    "不正",
+                ],
+            }),
+        );
+        let sections = spell_sections(&s);
+        assert_eq!(sections.len(), 1);
+        assert_eq!(
+            sections[0].1.lines().collect::<Vec<_>>(),
+            vec!["-×2: 増える効果", "素材A×-: 増える効果", "素材A×2: -", "-×-: 増える効果", "-×-: -"]
+        );
+    }
+
+    /// 拡張がない・空・配列でないときは節を出さない（T064）
+    #[test]
+    fn test_spell_sections_without_extensions() {
+        for extra in [
+            serde_json::json!({"効果": "テスト効果"}),
+            serde_json::json!({"効果": "テスト効果", "拡張": []}),
+            serde_json::json!({"効果": "テスト効果", "拡張": "不正"}),
+            serde_json::json!({"効果": "テスト効果", "拡張": null}),
+        ] {
+            let s = spell("テスト", "", extra);
+            assert_eq!(spell_sections(&s), vec![("効果".to_string(), "テスト効果".to_string())]);
+        }
     }
 }
