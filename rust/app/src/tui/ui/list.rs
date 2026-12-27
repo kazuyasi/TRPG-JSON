@@ -99,7 +99,7 @@ fn draw_empty(frame: &mut Frame, area: Rect, app: &App, block: Block) {
                 q.name_label().as_deref(),
                 q.school.as_deref(),
                 q.level,
-                None,
+                q.rank,
                 None,
                 None,
             ))

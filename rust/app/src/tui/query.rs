@@ -1,4 +1,4 @@
-//! 検索バーの検索構文パーサ（TUI_DESIGN.md §5、段階2）
+//! 検索バーの検索構文パーサ（TUI_DESIGN.md §5、段階2 と段階3の `rank:`）
 //!
 //! 検索バーの1行を空白区切りのトークンに分け、`キー:値` は条件、それ以外はフリーワード
 //! （名前の部分一致）として扱う。複数のフリーワードはすべてを名前に含む項目に絞り込む（AND）。
@@ -8,10 +8,12 @@
 //! | モンスター | `lv:<n>` | `-l` |
 //! | モンスター | `cat:<s>` / `c:<s>` | `-c` |
 //! | スペル | `lv:<n>` | `-l` |
+//! | スペル | `rank:<n>` / `r:<n>` | `-r` |
 //! | スペル | `school:<s>` / `s:<s>` | `-s` |
 //!
 //! キーは英字のみで大文字小文字を区別せず、区切りは半角 `:` と全角 `：` の両方を受け付ける。
-//! 解釈できないトークン（不明なキー、空の値、整数でない Lv、同じキーの重複）はエラーにする。
+//! 解釈できないトークン（不明なキー、空の値、整数でない Lv・ランク、同じキーの重複）はエラーにする。
+//! `lv:` と `rank:` の同時指定も、CLI の `-l` と `-r` と同じくエラーにする。
 
 use thiserror::Error;
 use trpg_json_core::{Monster, Spell, query};
@@ -30,6 +32,9 @@ pub enum QueryParseError {
 
     #[error("{key}: は使えません（使えるキー: {available}）")]
     UnknownKey { key: String, available: &'static str },
+
+    #[error("lv: と rank: は同時に指定できません")]
+    LevelWithRank,
 }
 
 /// モンスタータブの検索条件
@@ -50,6 +55,8 @@ pub struct SpellQuery {
     pub names: Vec<String>,
     /// `lv:`（完全一致。ランク表記のスペルはヒットしない）
     pub level: Option<i32>,
+    /// `rank:` / `r:`（完全一致。ランク表記のスペルだけがヒットする）
+    pub rank: Option<i32>,
     /// `school:` / `s:`（完全一致）
     pub school: Option<String>,
 }
@@ -90,7 +97,7 @@ impl SpellQuery {
             name,
             self.school.as_deref(),
             self.level,
-            None,
+            self.rank,
             None,
             None,
         )
@@ -177,12 +184,17 @@ pub fn parse_spell_query(input: &str) -> Result<SpellQuery, QueryParseError> {
             Token::Word(w) => q.names.push(w.to_string()),
             Token::Pair { key, value } => match key.as_str() {
                 "lv" => set_once(&mut q.level, &key, parse_number(&key, value)?)?,
+                "rank" | "r" => set_once(&mut q.rank, "rank", parse_number(&key, value)?)?,
                 "school" | "s" => set_once(&mut q.school, "school", non_empty(&key, value)?.to_string())?,
                 _ => {
-                    return Err(QueryParseError::UnknownKey { key, available: "lv: s:" });
+                    return Err(QueryParseError::UnknownKey { key, available: "lv: rank: s:" });
                 }
             },
         }
+    }
+    // core は両方あると lv を優先するため、CLI と同じく渡す前に断る
+    if q.level.is_some() && q.rank.is_some() {
+        return Err(QueryParseError::LevelWithRank);
     }
     Ok(q)
 }
@@ -266,8 +278,47 @@ mod tests {
             parse_spell_query("cat:蛮族"),
             Err(QueryParseError::UnknownKey { ref key, .. }) if key == "cat"
         ));
-        // 段階3のキーはまだ使えない
-        assert!(parse_spell_query("rank:2").is_err());
+        // rank: はスペルタブだけ
+        for (input, name) in [("rank:2", "rank"), ("r:2", "r")] {
+            assert!(matches!(
+                parse_monster_query(input),
+                Err(QueryParseError::UnknownKey { ref key, .. }) if key == name
+            ));
+        }
+        // 段階3の残りのキーはまだ使えない
+        for input in ["var:特殊", "v:特殊", "god:神名", "g:神名"] {
+            assert!(matches!(parse_spell_query(input), Err(QueryParseError::UnknownKey { .. })), "{input}");
+        }
+    }
+
+    #[test]
+    fn test_spell_query_rank() {
+        for input in ["rank:2", "r:2", "RANK：2", "r：2"] {
+            let q = parse_spell_query(input).unwrap();
+            assert_eq!(q, SpellQuery { rank: Some(2), ..SpellQuery::default() }, "{input}");
+        }
+    }
+
+    #[test]
+    fn test_spell_query_invalid_rank() {
+        assert_eq!(parse_spell_query("rank:"), Err(QueryParseError::EmptyValue { key: "rank".into() }));
+        assert_eq!(parse_spell_query("r:"), Err(QueryParseError::EmptyValue { key: "r".into() }));
+        assert_eq!(
+            parse_spell_query("rank:abc"),
+            Err(QueryParseError::InvalidNumber { key: "rank".into(), value: "abc".into() })
+        );
+        // 別名で重ねても重複
+        for input in ["rank:1 rank:2", "r:1 rank:2", "rank:1 r:2"] {
+            assert_eq!(parse_spell_query(input), Err(QueryParseError::Duplicate { key: "rank".into() }), "{input}");
+        }
+    }
+
+    #[test]
+    fn test_spell_query_level_with_rank_is_error() {
+        for input in ["lv:3 rank:2", "rank:2 lv:3", "r:2 テスト lv:3"] {
+            assert_eq!(parse_spell_query(input), Err(QueryParseError::LevelWithRank), "{input}");
+        }
+        assert_eq!(QueryParseError::LevelWithRank.to_string(), "lv: と rank: は同時に指定できません");
     }
 
     #[test]
@@ -282,7 +333,7 @@ mod tests {
         );
         assert_eq!(
             parse_spell_query("cat:x").unwrap_err().to_string(),
-            "cat: は使えません（使えるキー: lv: s:）"
+            "cat: は使えません（使えるキー: lv: rank: s:）"
         );
         assert_eq!(parse_spell_query("s:").unwrap_err().to_string(), "s: に値がありません");
     }
