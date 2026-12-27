@@ -425,7 +425,7 @@ impl Default for GoogleSheetsAuth {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
 
     #[test]
@@ -642,16 +642,15 @@ mod tests {
         }
     }
 
-    #[cfg(unix)]
-    fn test_auth_in(dir: &std::path::Path) -> GoogleSheetsAuth {
+    /// 利用者の設定ディレクトリの代わりに `dir` を使う認証マネージャー
+    pub(crate) fn test_auth_in(dir: &std::path::Path) -> GoogleSheetsAuth {
         GoogleSheetsAuth {
             credentials_path: dir.join("trpg-json").join("credentials.json"),
             config_path: dir.join("trpg-json").join("oauth_config.json"),
         }
     }
 
-    #[cfg(unix)]
-    fn test_credentials() -> OAuthCredentials {
+    pub(crate) fn test_credentials() -> OAuthCredentials {
         OAuthCredentials {
             access_token: "test_token".to_string(),
             token_type: "Bearer".to_string(),
@@ -659,6 +658,22 @@ mod tests {
             expires_at: SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs() as i64 + 3600,
             refresh_token: None,
         }
+    }
+
+    /// 1時間前に期限が切れた認証情報
+    pub(crate) fn expired_credentials() -> OAuthCredentials {
+        let valid = test_credentials();
+        OAuthCredentials { expires_at: valid.expires_at - 7200, ..valid }
+    }
+
+    /// 期限切れは TokenRefreshFailed で返る（エクスポートはこれを見て再認証する）
+    #[test]
+    fn test_load_credentials_expired_returns_token_refresh_failed() {
+        let dir = tempfile::tempdir().unwrap();
+        let auth = test_auth_in(dir.path());
+        auth.save_credentials(&expired_credentials()).unwrap();
+
+        assert!(matches!(auth.load_credentials(), Err(AuthError::TokenRefreshFailed(_))));
     }
 
     /// 新規に書き出した credentials.json は 600 になる
