@@ -847,6 +847,27 @@ mod tests {
     }
 
     #[test]
+    fn test_spell_search_by_rank() {
+        let mut app = spell_app();
+        update(&mut app, Action::FocusSearch);
+        // Lv1 の「テストの呪文」は一致しない
+        type_str(&mut app, "rank:1");
+        assert_eq!(spell_names(&app), vec!["サンプルスペル"]);
+
+        // lv: との同時指定はエラーで、直前の結果のまま
+        app.spell_view.query = "rank:1 lv:3".into();
+        app.refresh_spell_hits();
+        assert_eq!(app.spell_view.query_error.as_deref(), Some("lv: と rank: は同時に指定できません"));
+        assert_eq!(spell_names(&app), vec!["サンプルスペル"]);
+
+        // 完全一致なので、ランク1のスペルは rank:2 に一致しない
+        update(&mut app, Action::ClearQuery);
+        type_str(&mut app, "r:2");
+        assert!(app.spell_view.query_error.is_none());
+        assert!(app.spell_view.hits.is_empty());
+    }
+
+    #[test]
     fn test_tabs_keep_separate_queries() {
         let mut app = spell_app();
         type_str(&mut app, "呪文");

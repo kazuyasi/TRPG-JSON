@@ -688,6 +688,16 @@ mod tests {
     }
 
     #[test]
+    fn test_render_spell_no_hits_lists_rank() {
+        let mut app = spell_app();
+        app.spell_view.query = "rank:99".into();
+        app.refresh_spell_hits();
+        let rows = render(&app, 80, 24);
+        assert!(contains(&rows, "2件中 0件"));
+        assert!(contains(&rows, "rank: 99"));
+    }
+
+    #[test]
     fn test_render_spell_search_query() {
         let mut app = spell_app();
         app.focus = Focus::Search;
