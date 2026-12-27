@@ -1,6 +1,6 @@
 use crate::Monster;
 use super::{DataExporter, ExportConfig, ExportError};
-use super::auth::{GoogleSheetsAuth, AuthError};
+use super::auth::{AuthError, GoogleSheetsAuth, OAuthCredentials};
 use super::sheets_api::GoogleSheetsClient;
 
 /// Google Sheets エクスポーター
@@ -24,28 +24,25 @@ impl DataExporter for GoogleSheetsExporter {
         let auth = GoogleSheetsAuth::new()
             .map_err(|e| ExportError::GoogleSheetsError(format!("Authentication error: {}", e)))?;
 
-        // 認証情報を読み込む
-         let _credentials = match auth.load_credentials() {
-             Ok(_creds) => {
-                 eprintln!("✓ Loaded existing credentials");
-             }
-             Err(AuthError::MissingCredentials) => {
-                 eprintln!("! No credentials found. Starting OAuth flow...");
-                 eprintln!();
-                 
-                 auth.authenticate()
-                     .map_err(|e| ExportError::GoogleSheetsError(
-                         format!("OAuth authentication failed: {}\n\nSetup required:\n1. Ensure GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are set\n2. Check that http://localhost:8080/callback is registered as a redirect URI", e)
-                     ))?;
-             }
-             Err(e) => {
-                 eprintln!("⚠ Authentication error: {}. Removing invalid credentials...", e);
-                 let _ = auth.clear_credentials();
-                 return Err(ExportError::GoogleSheetsError(
-                     format!("Failed to load credentials: {}", e)
-                 ));
-             }
-         };
+        Self::export_with_auth(data, config, &auth, GoogleSheetsAuth::authenticate)
+    }
+
+    fn name(&self) -> &str {
+        "Google Sheets Exporter"
+    }
+}
+
+impl GoogleSheetsExporter {
+    /// 認証情報を用意してから書き込む
+    ///
+    /// `authenticate` はブラウザを開く認証の処理。テストで差し替えられるよう引数で受け取る。
+    fn export_with_auth(
+        data: &[Monster],
+        config: &ExportConfig,
+        auth: &GoogleSheetsAuth,
+        authenticate: impl FnOnce(&GoogleSheetsAuth) -> Result<OAuthCredentials, AuthError>,
+    ) -> Result<(), ExportError> {
+        ensure_credentials(auth, authenticate)?;
 
         eprintln!("✓ Authenticated");
 
@@ -85,10 +82,40 @@ impl DataExporter for GoogleSheetsExporter {
 
         Ok(())
     }
+}
 
-    fn name(&self) -> &str {
-        "Google Sheets Exporter"
+/// 有効な認証情報を用意する
+///
+/// 保存済みのものがない、または期限切れなら `authenticate` で認証する。
+/// それ以外の読み込みエラー（JSON の破損など）は、保存済みの認証情報を削除してエラーにする。
+fn ensure_credentials(
+    auth: &GoogleSheetsAuth,
+    authenticate: impl FnOnce(&GoogleSheetsAuth) -> Result<OAuthCredentials, AuthError>,
+) -> Result<(), ExportError> {
+    match auth.load_credentials() {
+        Ok(_) => {
+            eprintln!("✓ Loaded existing credentials");
+            return Ok(());
+        }
+        Err(AuthError::MissingCredentials) => {
+            eprintln!("! No credentials found. Starting OAuth flow...");
+        }
+        // load_credentials がこのエラーを返すのは期限切れのときだけ
+        Err(AuthError::TokenRefreshFailed(_)) => {
+            eprintln!("! 保存済みの認証情報の期限が切れています。再認証します...");
+        }
+        Err(e) => {
+            eprintln!("⚠ Authentication error: {}. Removing invalid credentials...", e);
+            let _ = auth.clear_credentials();
+            return Err(ExportError::GoogleSheetsError(format!("Failed to load credentials: {}", e)));
+        }
     }
+    eprintln!();
+
+    authenticate(auth).map_err(|e| ExportError::GoogleSheetsError(
+        format!("OAuth authentication failed: {}\n\nSetup required:\n1. Ensure GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are set\n2. Check that http://localhost:8080/callback is registered as a redirect URI", e)
+    ))?;
+    Ok(())
 }
 
 /// スプレッドシートID を検証
@@ -120,6 +147,51 @@ fn validate_spreadsheet_id(id: &str) -> Result<(), ExportError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::export::auth::tests::{expired_credentials, test_auth_in, test_credentials};
+
+    /// 期限切れなら認証し直して続ける
+    #[test]
+    fn test_ensure_credentials_reauthenticates_when_expired() {
+        let dir = tempfile::tempdir().unwrap();
+        let auth = test_auth_in(dir.path());
+        auth.save_credentials(&expired_credentials()).unwrap();
+
+        ensure_credentials(&auth, |a| {
+            a.save_credentials(&test_credentials())?;
+            Ok(test_credentials())
+        })
+        .unwrap();
+
+        assert!(auth.load_credentials().is_ok());
+    }
+
+    /// 再認証に失敗したときは、初回の認証と同じエラーになる
+    #[test]
+    fn test_ensure_credentials_reauth_failure_is_same_as_first_auth() {
+        let dir = tempfile::tempdir().unwrap();
+        let auth = test_auth_in(dir.path());
+        let first = ensure_credentials(&auth, |_| Err(AuthError::AuthenticationCancelled)).unwrap_err();
+        auth.save_credentials(&expired_credentials()).unwrap();
+        let again = ensure_credentials(&auth, |_| Err(AuthError::AuthenticationCancelled)).unwrap_err();
+
+        assert!(first.to_string().contains("OAuth authentication failed"));
+        assert_eq!(again.to_string(), first.to_string());
+    }
+
+    /// 有効なら認証しない。壊れた JSON は認証せずに削除してエラーにする
+    #[test]
+    fn test_ensure_credentials_does_not_authenticate_when_valid_or_broken() {
+        let dir = tempfile::tempdir().unwrap();
+        let auth = test_auth_in(dir.path());
+        auth.save_credentials(&test_credentials()).unwrap();
+        assert!(ensure_credentials(&auth, |_| panic!("認証が呼ばれた")).is_ok());
+
+        let path = dir.path().join("trpg-json").join("credentials.json");
+        std::fs::write(&path, "broken").unwrap();
+        let err = ensure_credentials(&auth, |_| panic!("認証が呼ばれた")).unwrap_err();
+        assert!(err.to_string().contains("Failed to load credentials"));
+        assert!(!path.exists());
+    }
 
     #[test]
     fn test_google_sheets_exporter_name() {
@@ -168,7 +240,6 @@ mod tests {
 
     #[test]
     fn test_google_sheets_export_with_valid_data() {
-        let exporter = GoogleSheetsExporter;
         let monster_json = r#"
         {
             "Category": "蛮族",
@@ -211,16 +282,16 @@ mod tests {
             format: crate::export::ExportFormat::GoogleSheets,
         };
 
-        // 実装完了のため、credentials がない場合は認証エラーが返る
-        // (実際には OAuth フロー が実行される)
-        let result = exporter.export(&[monster], &config);
-        // 認証情報がない環境では失敗することを確認
+        // 利用者の認証情報を読まず、ブラウザも開かないよう、一時ディレクトリと失敗する認証を使う
+        let dir = tempfile::tempdir().unwrap();
+        let result = GoogleSheetsExporter::export_with_auth(&[monster], &config, &test_auth_in(dir.path()), |_| {
+            Err(AuthError::AuthenticationCancelled)
+        });
         assert!(result.is_err());
     }
 
     #[test]
     fn test_google_sheets_exporter_with_multiple_monsters() {
-        let exporter = GoogleSheetsExporter;
         let monster_json = r#"
         {
             "Category": "蛮族",
@@ -265,8 +336,10 @@ mod tests {
             format: crate::export::ExportFormat::GoogleSheets,
         };
 
-        // 認証情報がない環境では エラーが返る（詳細なエラーメッセージは実行環境に依存）
-        let result = exporter.export(&monsters, &config);
+        let dir = tempfile::tempdir().unwrap();
+        let result = GoogleSheetsExporter::export_with_auth(&monsters, &config, &test_auth_in(dir.path()), |_| {
+            Err(AuthError::AuthenticationCancelled)
+        });
         assert!(result.is_err());
     }
 
