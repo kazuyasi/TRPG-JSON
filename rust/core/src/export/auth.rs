@@ -316,52 +316,51 @@ impl GoogleSheetsAuth {
 
         eprintln!("Waiting for authorization callback on http://localhost:8080/callback");
 
-        for request in server.incoming_requests().take(1) {
-            let uri = request.url().to_string();
+        // コールバックは1件だけ受け取る
+        let request = server.recv()
+            .map_err(|_| AuthError::AuthenticationFailed("Server did not receive a request".to_string()))?;
+        let uri = request.url().to_string();
 
-            // コールバックURLをパース
-            let full_url = format!("http://127.0.0.1:8080{}", uri);
-            let parsed_url = Url::parse(&full_url)
-                .map_err(|e| AuthError::UrlParseError(e))?;
+        // コールバックURLをパース
+        let full_url = format!("http://127.0.0.1:8080{}", uri);
+        let parsed_url = Url::parse(&full_url)
+            .map_err(|e| AuthError::UrlParseError(e))?;
 
-            let query_pairs: std::collections::HashMap<_, _> = parsed_url
-                .query_pairs()
-                .into_owned()
-                .collect();
+        let query_pairs: std::collections::HashMap<_, _> = parsed_url
+            .query_pairs()
+            .into_owned()
+            .collect();
 
-            // エラーチェック
-            if let Some(error) = query_pairs.get("error") {
-                let error_desc = query_pairs.get("error_description")
-                    .cloned()
-                    .unwrap_or_else(|| "Unknown error".to_string());
-                let _ = request.respond(Response::from_string("Authentication failed. You can close this window."));
-                return Err(AuthError::AuthenticationFailed(
-                    format!("{}: {}", error, error_desc)
-                ));
-            }
-
-            // State チェック
-            if let Some(state) = query_pairs.get("state") {
-                if state != expected_state {
-                    let _ = request.respond(Response::from_string("State mismatch. You can close this window."));
-                    return Err(AuthError::AuthenticationFailed("State mismatch".to_string()));
-                }
-            } else {
-                let _ = request.respond(Response::from_string("Missing state parameter. You can close this window."));
-                return Err(AuthError::AuthenticationFailed("Missing state parameter".to_string()));
-            }
-
-            // 認可コードを取得
-            if let Some(code) = query_pairs.get("code") {
-                let _ = request.respond(Response::from_string("Authentication successful! You can close this window and return to the terminal."));
-                return Ok(code.clone());
-            } else {
-                let _ = request.respond(Response::from_string("Missing authorization code. You can close this window."));
-                return Err(AuthError::AuthenticationFailed("Missing authorization code".to_string()));
-            }
+        // エラーチェック
+        if let Some(error) = query_pairs.get("error") {
+            let error_desc = query_pairs.get("error_description")
+                .cloned()
+                .unwrap_or_else(|| "Unknown error".to_string());
+            let _ = request.respond(Response::from_string("Authentication failed. You can close this window."));
+            return Err(AuthError::AuthenticationFailed(
+                format!("{}: {}", error, error_desc)
+            ));
         }
 
-        Err(AuthError::AuthenticationFailed("Server did not receive a request".to_string()))
+        // State チェック
+        if let Some(state) = query_pairs.get("state") {
+            if state != expected_state {
+                let _ = request.respond(Response::from_string("State mismatch. You can close this window."));
+                return Err(AuthError::AuthenticationFailed("State mismatch".to_string()));
+            }
+        } else {
+            let _ = request.respond(Response::from_string("Missing state parameter. You can close this window."));
+            return Err(AuthError::AuthenticationFailed("Missing state parameter".to_string()));
+        }
+
+        // 認可コードを取得
+        if let Some(code) = query_pairs.get("code") {
+            let _ = request.respond(Response::from_string("Authentication successful! You can close this window and return to the terminal."));
+            Ok(code.clone())
+        } else {
+            let _ = request.respond(Response::from_string("Missing authorization code. You can close this window."));
+            Err(AuthError::AuthenticationFailed("Missing authorization code".to_string()))
+        }
     }
 
     /// 認可コードをアクセストークンに交換
