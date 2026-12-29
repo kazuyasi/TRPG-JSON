@@ -221,11 +221,12 @@ impl SpellStats {
                 .filter(|s| {
                     if let Some(lv_obj) = s.extra.get("Lv")
                         && let Some(kind) = lv_obj.get("kind").and_then(|k| k.as_str())
-                            && (kind == "value" || kind == "value+")
-                                && let Some(value) = lv_obj.get("value").and_then(|v| v.as_i64()) {
-                                    let level = value as i32;
-                                    return level >= min && level <= max;
-                                }
+                        && (kind == "value" || kind == "value+")
+                        && let Some(value) = lv_obj.get("value").and_then(|v| v.as_i64())
+                    {
+                        let level = value as i32;
+                        return level >= min && level <= max;
+                    }
                     false
                 })
                 .count();
@@ -266,13 +267,14 @@ impl SpellStats {
         
         for spell in spells {
             if let Some(lv_obj) = spell.extra.get("Lv")
-                && let Some(kind) = lv_obj.get("kind").and_then(|k| k.as_str()) {
-                    match kind {
-                        "value" | "value+" => level_type += 1,
-                        "rank" => rank_type += 1,
-                        _ => {}
-                    }
+                && let Some(kind) = lv_obj.get("kind").and_then(|k| k.as_str())
+            {
+                match kind {
+                    "value" | "value+" => level_type += 1,
+                    "rank" => rank_type += 1,
+                    _ => {}
                 }
+            }
         }
         
         (level_type, rank_type)

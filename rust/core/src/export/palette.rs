@@ -41,21 +41,24 @@ pub fn format_mp(spell: &Spell) -> Result<String, String> {
     
     // value フィールド（固定MP）
     if let Some(value) = mp_obj.get("value")
-        && let Some(v) = value.as_i64() {
-            return Ok(v.to_string());
-        }
+        && let Some(v) = value.as_i64()
+    {
+        return Ok(v.to_string());
+    }
     
     // value+ フィールド（最小MP）
     if let Some(value_plus) = mp_obj.get("value+")
-        && let Some(v) = value_plus.as_i64() {
-            return Ok(format!("{}～", v));
-        }
+        && let Some(v) = value_plus.as_i64()
+    {
+        return Ok(format!("{}～", v));
+    }
     
     // special フィールド（特殊MP）
     if let Some(special) = mp_obj.get("special")
-        && let Some(s) = special.as_str() {
-            return Ok(s.to_string());
-        }
+        && let Some(s) = special.as_str()
+    {
+        return Ok(s.to_string());
+    }
     
     // どれにも該当しない
     Err(ERR_MISSING_MP.to_string())

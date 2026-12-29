@@ -36,19 +36,22 @@ pub fn find_multi<'a>(
         .filter(|m| {
             // 名前フィルタ
             if let Some(n) = name
-                && !m.name.contains(n) {
-                    return false;
-                }
+                && !m.name.contains(n)
+            {
+                return false;
+            }
             // レベルフィルタ
             if let Some(l) = level
-                && m.level != l {
-                    return false;
-                }
+                && m.level != l
+            {
+                return false;
+            }
             // カテゴリフィルタ
             if let Some(c) = category
-                && m.category != c {
-                    return false;
-                }
+                && m.category != c
+            {
+                return false;
+            }
             true
         })
         .collect()
@@ -164,9 +167,10 @@ fn spell_level_matches(spell: &Spell, level: i32) -> bool {
 fn extract_spell_rank(spell: &Spell) -> i32 {
     if let Some(lv_obj) = spell.extra.get("Lv")
         && let Some(obj) = lv_obj.as_object()
-            && let Some(rank) = obj.get("rank") {
-                return rank.as_i64().unwrap_or(0) as i32;
-            }
+        && let Some(rank) = obj.get("rank")
+    {
+        return rank.as_i64().unwrap_or(0) as i32;
+    }
     0
 }
 
@@ -174,9 +178,10 @@ fn extract_spell_rank(spell: &Spell) -> i32 {
 /// Lv.kind: "rank" の場合のみ true を返す
 fn has_rank_field(spell: &Spell) -> bool {
     if let Some(lv_obj) = spell.extra.get("Lv")
-        && let Some(obj) = lv_obj.as_object() {
-            return obj.contains_key("rank");
-        }
+        && let Some(obj) = lv_obj.as_object()
+    {
+        return obj.contains_key("rank");
+    }
     false
 }
 
@@ -206,14 +211,16 @@ pub fn spell_find_multi<'a>(
         .filter(|s| {
             // 名前フィルタ
             if let Some(n) = name
-                && !s.name.contains(n) {
-                    return false;
-                }
+                && !s.name.contains(n)
+            {
+                return false;
+            }
             // 系統フィルタ
             if let Some(sch) = school
-                && s.school != sch {
-                    return false;
-                }
+                && s.school != sch
+            {
+                return false;
+            }
             // レベルフィルタ（level優先）
             if let Some(l) = level {
                 if !spell_level_matches(s, l) {
@@ -227,14 +234,16 @@ pub fn spell_find_multi<'a>(
             }
             // schoolVariant フィルタ
             if let Some(sv) = school_variant
-                && extract_school_variant(s) != Some(sv) {
-                    return false;
-                }
+                && extract_school_variant(s) != Some(sv)
+            {
+                return false;
+            }
             // god フィルタ
             if let Some(g) = god
-                && extract_god(s) != Some(g) {
-                    return false;
-                }
+                && extract_god(s) != Some(g)
+            {
+                return false;
+            }
             true
         })
         .collect()

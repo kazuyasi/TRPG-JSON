@@ -321,6 +321,7 @@
    - 対象外: clippy の警告（warning）
 - [x] T068 `cargo clippy` の警告のうち `collapsible_if` 20 件を直す（動作は変えない）— 2026-12-29
    - 対応: `cargo clippy --fix` の自動修正で、重ねた `if` を `&&` でつないだ1つの `if` にまとめた。変えたのは core の `json.rs` / `palette.rs` / `query.rs` / `stats.rs` と、app の `monster.rs` / `spell.rs`。v0.22.3
+   - 追加の対応（2026-12-29 Operator）: 自動修正で残った字下げのずれを、まとめた `if` だけ手で直した。v0.22.4
    - 対象外: ほかの警告（未使用の依存など）
 
 ## 🚮 中止・置き換え

@@ -13,12 +13,14 @@ impl DataExporter for JsonExporter {
 
         // ディレクトリが存在するか確認
         if let Some(parent) = path.parent()
-            && !parent.as_os_str().is_empty() && !parent.exists() {
-                return Err(ExportError::InvalidDestination(format!(
-                    "Output directory does not exist: {}",
-                    parent.display()
-                )));
-            }
+            && !parent.as_os_str().is_empty()
+            && !parent.exists()
+        {
+            return Err(ExportError::InvalidDestination(format!(
+                "Output directory does not exist: {}",
+                parent.display()
+            )));
+        }
 
         // JSONにシリアライズ
         let json_content = serde_json::to_string_pretty(&data)?;
