@@ -147,15 +147,15 @@ pub fn handle_palette(
             }
 
             // --copy フラグが指定されている場合、先頭のパレットをクリップボードにコピー
-            if copy {
-                if let Some(palette) = first_palette {
-                    match utils::copy_to_clipboard(&palette) {
-                        Ok(_) => {
-                            eprintln!("✓ チャットパレット（先頭行）をクリップボードにコピーしました");
-                        }
-                        Err(e) => {
-                            eprintln!("警告: クリップボードへのコピーに失敗しました: {}", e);
-                        }
+            if copy
+                && let Some(palette) = first_palette
+            {
+                match utils::copy_to_clipboard(&palette) {
+                    Ok(_) => {
+                        eprintln!("✓ チャットパレット（先頭行）をクリップボードにコピーしました");
+                    }
+                    Err(e) => {
+                        eprintln!("警告: クリップボードへのコピーに失敗しました: {}", e);
                     }
                 }
             }

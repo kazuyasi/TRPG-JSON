@@ -12,13 +12,14 @@ impl DataExporter for JsonExporter {
         let path = Path::new(&config.destination);
 
         // ディレクトリが存在するか確認
-        if let Some(parent) = path.parent() {
-            if !parent.as_os_str().is_empty() && !parent.exists() {
-                return Err(ExportError::InvalidDestination(format!(
-                    "Output directory does not exist: {}",
-                    parent.display()
-                )));
-            }
+        if let Some(parent) = path.parent()
+            && !parent.as_os_str().is_empty()
+            && !parent.exists()
+        {
+            return Err(ExportError::InvalidDestination(format!(
+                "Output directory does not exist: {}",
+                parent.display()
+            )));
         }
 
         // JSONにシリアライズ
