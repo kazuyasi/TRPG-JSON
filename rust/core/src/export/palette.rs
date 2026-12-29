@@ -40,25 +40,22 @@ pub fn format_mp(spell: &Spell) -> Result<String, String> {
         .ok_or_else(|| ERR_MISSING_MP.to_string())?;
     
     // value フィールド（固定MP）
-    if let Some(value) = mp_obj.get("value") {
-        if let Some(v) = value.as_i64() {
+    if let Some(value) = mp_obj.get("value")
+        && let Some(v) = value.as_i64() {
             return Ok(v.to_string());
         }
-    }
     
     // value+ フィールド（最小MP）
-    if let Some(value_plus) = mp_obj.get("value+") {
-        if let Some(v) = value_plus.as_i64() {
+    if let Some(value_plus) = mp_obj.get("value+")
+        && let Some(v) = value_plus.as_i64() {
             return Ok(format!("{}～", v));
         }
-    }
     
     // special フィールド（特殊MP）
-    if let Some(special) = mp_obj.get("special") {
-        if let Some(s) = special.as_str() {
+    if let Some(special) = mp_obj.get("special")
+        && let Some(s) = special.as_str() {
             return Ok(s.to_string());
         }
-    }
     
     // どれにも該当しない
     Err(ERR_MISSING_MP.to_string())

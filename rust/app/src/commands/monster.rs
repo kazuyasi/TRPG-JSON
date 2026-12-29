@@ -130,11 +130,10 @@ pub fn handle_select(
 }
 
 fn select_exact_match_if_available(results: Vec<&Monster>, name: Option<&str>) -> Vec<Monster> {
-    if let Some(target_name) = name {
-        if let Some(exact_match) = results.iter().find(|m| m.name == target_name) {
+    if let Some(target_name) = name
+        && let Some(exact_match) = results.iter().find(|m| m.name == target_name) {
             return vec![(*exact_match).clone()];
         }
-    }
 
     results.into_iter().cloned().collect()
 }
